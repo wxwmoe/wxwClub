@@ -163,7 +163,28 @@ list($version, $error) = t_schema_merge();
 t_is($version, DB_VERSION, 'legacy endpoint rebuild crosses its 200-row page'.$error);
 t_is((int)t_one("select count(*) from `endpoints` where `url` like 'https://batch.example/%' and `idle_since` > 0 and `next_at` is null"), 201, 'both batches receive idle schedules');
 
+t_group('schema / legacy activity identifiers');
+
+t_schema_sql(TEST_ROOT.'/fixtures/schema/52f1d01-final.sql');
+$db->exec('alter table `activities` modify `object` varchar(255) character set ascii collate ascii_general_ci not null');
+t_schema_upto(7);
+t_is(Club_Schema_Column('activities', 'object')['collation'], 'ascii_general_ci', 'schema 7 can retain ASCII activity identifiers');
+list($version, $error) = t_schema_merge();
+t_is($version, DB_VERSION, 'schema 7 upgrades with ASCII activity identifiers'.$error);
+t_is(t_schema_diff($snapshot, t_schema_dump()), [], 'upgraded ASCII identifiers match a fresh install');
+t_is(t_one('select `a`.`object` from `activities` `a` join `announces` `n` on `n`.`activity` = `a`.`id` where `n`.`id` = 1'),
+    'https://remote.example/users/alice/statuses/1', 'the original announcement still points to the same post');
+
 $v7 = TEST_ROOT.'/fixtures/schema/fb7c2c0-final.sql';
+t_schema_sql($v7);
+$db->exec('alter table `activities` modify `object` varchar(255) character set latin1 collate latin1_swedish_ci not null');
+list($version, $error) = t_schema_merge();
+t_is($version, null, 'an unknown activity collation still stops schema 8');
+t_is(Club_DB_Version(), 7, 'a rejected collation preserves schema 7');
+t_is(Club_Schema_Column('users', 'actor')['collation'], 'ascii_general_ci', 'a rejected collation leaves the first table untouched');
+
+t_group('schema / resume identity collation changes');
+
 for ($cut = 0; $cut <= 3; $cut++) {
     t_schema_sql($v7);
     foreach (array_slice(Club_Migrate_8_Pending(), 0, $cut, true) as $table => $def) $db->exec('alter table `'.$table.'` modify '.$def);

@@ -2,7 +2,7 @@
 
 A simple social groups compatible with ActivityPub.
 
-> 项目仍在开发阶段，不建议用在生产环境 ...
+> 项目迁移至 [Piyowa](https://github.com/wxwmoe/piyowa)，本项目已停止维护 ...
 
 ## 特性
 
